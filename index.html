@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<link rel="icon" type="image/png" href="./favicon.png" />
+<title>흑조선: 야귀록</title>
+  <script type="module" crossorigin src="./assets/index-CxO_XPHn.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-VF_jbRiL.css">
+</head>
+<body class="on-title">
+<div id="app-root">
+  <canvas id="gl-canvas"></canvas>
+  <div id="fx-text-layer"></div>
+
+  <!-- 상단 구역 배너 & 통합 메뉴 -->
+  <div id="hud-top">
+    <div class="top-left-wrap">
+      <div class="region-placard">
+        <div class="region-name" id="ui-zone-name">제1막 · 폐사당 화톳불 거점</div>
+        <div class="region-desc" id="ui-zone-sub">창 열기: I 장비 · G 비급 · P 혈자리 · M 팔도 지도 · T 산채 귀환 · ESC 메뉴</div>
+      </div>
+      <div class="top-btn-bar">
+        <button class="top-btn" id="btn-open-equip" type="button">[I] 장비·가방</button>
+        <button class="top-btn" id="btn-open-skillbook" type="button">[G] 비급</button>
+        <button class="top-btn" id="btn-open-passive120" type="button">[P] 혈자리</button>
+        <button class="top-btn" id="btn-open-map" type="button">[M] 팔도 지도</button>
+        <button class="top-btn" id="btn-town-return" type="button">[T] 산채 귀환</button>
+        <button class="top-btn" id="btn-open-menu" type="button">[ESC] 메뉴·저장</button>
+      </div>
+      <!-- 묶음 35 담당 A: 폰 왼쪽 위 작은 상태 칸(누르면 능력치 창). PC 에서는 숨는다. 값은 src/b35/aMobileHud.ts 가 채운다. -->
+      <button class="hj-status-card" id="hj-status-card" type="button" aria-label="능력치 보기">
+        <span class="hj-sc-top"><span class="hj-sc-name" id="hj-sc-name"></span><span class="hj-sc-lv" id="hj-sc-lv"></span><span class="hj-sc-dps">초당 피해 <b id="hj-sc-dps">-</b></span></span>
+        <span class="hj-sc-bar hj-sc-hp"><span class="hj-sc-fill" id="hj-sc-hp"></span></span>
+        <span class="hj-sc-bar hj-sc-stam"><span class="hj-sc-fill" id="hj-sc-stam"></span></span>
+      </button>
+      <!-- 묶음 35: 한 줄 임무 띠 자리(A 가 자리만, 내용은 담당 D 가 채운다) -->
+      <div id="hj-quest-banner" aria-live="polite"></div>
+    </div>
+
+    <div class="top-right-wrap">
+      <div class="hj-tr-row">
+        <!-- 2차 개편 B(11-28): 폰 위쪽 아이콘 4개(가방·무공·지도·설정, 칸 48). 혈자리·의상·도감은 [설정] 메뉴 창 맨 위 큰 단추 3개로 옮겼다(w2/bHud). 가방·무공·설정은 묶음 35 연결(TOP_ICON_TARGET), 지도는 v6/cTopMenu 가 heuk:toggle-overlay-map 신호를 보낸다. PC 에서는 숨는다. -->
+        <div id="hj-top-icons" role="toolbar" aria-label="창 열기">
+          <button class="hj-ti c6-tw" type="button" data-icon="bag" aria-label="가방"><img class="w2b-ti-img" src="./assets/b38/character_paperdoll_and_hud_icons/hud_icon_01_bag_equip_24.png" width="24" height="24" alt=""><span class="c6-tw-t">가방</span><i class="hj-ti-dot"></i></button>
+          <button class="hj-ti c6-tw" type="button" data-icon="skill" aria-label="무공"><img class="w2b-ti-img" src="./assets/b38/character_paperdoll_and_hud_icons/hud_icon_02_skill_ring_24.png" width="24" height="24" alt=""><span class="c6-tw-t">무공</span><i class="hj-ti-dot"></i></button>
+          <button class="hj-ti c6-tw" type="button" data-icon="map" aria-label="지도"><img class="w2b-ti-img" src="./assets/b38/character_paperdoll_and_hud_icons/hud_icon_04_world_map_24.png" width="24" height="24" alt=""><span class="c6-tw-t">지도</span><i class="hj-ti-dot"></i></button>
+          <button class="hj-ti c6-tw" type="button" data-icon="settings" aria-label="설정"><img class="w2b-ti-img" src="./assets/b38/character_paperdoll_and_hud_icons/hud_icon_06_settings_save_24.png" width="24" height="24" alt=""><span class="c6-tw-t">설정</span><i class="hj-ti-dot"></i></button>
+        </div>
+        <div id="minimap-card">
+          <canvas id="minimap-canvas" width="144" height="144"></canvas>
+          <div class="minimap-foot">
+            <span id="ui-coords">1200, 985</span>
+            <span id="ui-mob-cnt">야귀 0</span>
+          </div>
+        </div>
+      </div>
+      <!-- 묶음 32 담당 D: 실기 피드백 단추와 판 배지(src/live/liveInit.ts 가 채움) -->
+      <button class="ui-btn" id="btn-feedback" type="button" aria-label="실기 피드백 보내기">[피드백]</button>
+      <div id="hj-ota-badge" aria-live="polite"></div>
+      <!-- 0단계(11-26): 재료·장비 획득 알림줄(머리 위 글자와 따로) -->
+      <div id="pickup-feed" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- 보스 체력바 + 황금 스태거(체간) 게이지 -->
+  <div id="boss-banner">
+    <div class="boss-head">
+      <span class="boss-title" id="ui-boss-name">창귀를 거느린 산군 백호왕</span>
+      <span class="boss-hp-num" id="ui-boss-hp">1550 / 1550</span>
+    </div>
+    <div class="boss-track"><div class="boss-fill" id="ui-boss-fill"></div></div>
+    <div class="boss-poise-track"><div class="boss-poise-fill" id="ui-boss-poise"></div></div>
+    <!-- 묶음 22: 보스에 걸린 상태(불탐·얼음·감전) 표시 -->
+    <div class="boss-badges" id="ui-boss-badges"></div>
+  </div>
+
+  <div id="prompt-pill">[F] 화톳불 휴식 · 영약·비수 보급 · 제1막 지도</div>
+
+  <div id="mobile-pad"><div id="stick-base"><div id="stick-thumb"></div></div></div>
+
+  <!-- 하단 3중 리소스(체력·기력·집중력) & 다이아몬드 액션 슬롯 -->
+  <div id="hud-bottom">
+    <div class="status-box">
+      <div class="status-top">
+        <span class="hero-tag" id="ui-hero-tag">Lv.1 흑립 야귀사냥꾼</span>
+        <span class="ember-tag">혼불 <span id="ui-embers">4</span></span>
+      </div>
+      <!-- 묶음 15: 용 막대 틀(236x56) 홈 안에 체력·기력·집중 -->
+      <div class="hj-bars-frame" role="group" aria-label="체력 · 기력 · 집중">
+        <div class="hj-bar hj-bar-hp"><div class="m-hp" id="bar-hp"></div></div>
+        <div class="hj-bar hj-bar-stam"><div class="m-stam" id="bar-stam"></div></div>
+        <div class="hj-bar hj-bar-conc"><div class="m-conc" id="bar-conc"></div></div>
+      </div>
+      <div class="status-nums">
+        <span id="txt-hp">체력 220/220</span>
+        <span id="txt-stam">기력 100</span>
+        <span id="txt-conc">집중 100</span>
+      </div>
+      <div class="meter xp-bar"><div class="m-xp" id="bar-xp"></div></div>
+    </div>
+
+    <div class="skill-diamonds">
+      <!-- 묶음 15: 지금 무기 세트 표시(누르는 단추 아님) -->
+      <div class="d-btn d-swap" id="slot-swap" aria-label="지금 무기 세트">
+        <div class="d-content"><span class="d-glyph" id="glyph-swap">I</span><span class="d-sub">세트</span></div>
+      </div>
+      <div class="d-btn" id="slot-slash" aria-label="삼단 환도 베기 (좌클릭)">
+        <div class="d-cd" id="cd-slash"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#ffd27d;">베기</span><span class="d-sub">좌클</span></div>
+      </div>
+      <div class="d-btn" id="slot-bow" aria-label="각궁 사격 (우클릭 / E)">
+        <div class="d-cd" id="cd-bow"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#85f2ff;">활</span><span class="d-sub">우/E</span></div>
+      </div>
+      <div class="d-btn" id="slot-whirl" aria-label="원형 선풍참 (Q)">
+        <div class="d-cd" id="cd-whirl"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#ff946b;">회전</span><span class="d-sub">Q</span></div>
+      </div>
+      <div class="d-btn" id="slot-ult" aria-label="귀신검기 폭풍 (R)">
+        <div class="d-cd" id="cd-ult"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#ff5e7e;">폭풍</span><span class="d-sub">R</span></div>
+      </div>
+      <div class="d-btn" id="slot-bar0" aria-label="기술 칸 1 (3)">
+        <div class="d-cd" id="cd-bar0"></div>
+        <div class="hj-autotrig-ring" id="autotrig-bar0" hidden></div>
+        <div class="d-content"><span class="d-glyph" id="glyph-bar0"></span><span class="d-sub">3</span></div>
+      </div>
+      <div class="d-btn" id="slot-bar1" aria-label="기술 칸 2 (4)">
+        <div class="d-cd" id="cd-bar1"></div>
+        <div class="hj-autotrig-ring" id="autotrig-bar1" hidden></div>
+        <div class="d-content"><span class="d-glyph" id="glyph-bar1"></span><span class="d-sub">4</span></div>
+      </div>
+      <div class="d-btn" id="slot-knife" aria-label="화염 비수 던지기 (2)">
+        <div class="d-cd" id="cd-knife"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#ffb357;">비수</span><span class="d-sub" id="txt-knife">2(4)</span></div>
+      </div>
+      <div class="d-btn" id="slot-roll" aria-label="구르기 (SPACE)">
+        <div class="d-cd" id="cd-roll"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#9ad0ff;">구르기</span><span class="d-sub">회피</span></div>
+      </div>
+      <div class="d-btn" id="slot-flask" aria-label="영약 호리병 (1)">
+        <div class="d-cd" id="cd-flask"></div>
+        <div class="d-content"><span class="d-glyph" style="color:#7aff9e;">영약</span><span class="d-sub" id="txt-flask">1(3)</span><span class="hj-flask-gauge" id="hj-flask-gauge" hidden><span class="hj-flask-gauge-fill" id="hj-flask-gauge-fill"></span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="control-hint">이동 WASD · 베기 좌클릭 · 활 우클릭/E · 기술 Q·R·3·4 · 구르기 SPACE · 영약 1 · 비수 2 · 처형 X · 조사 F · [G] 비급 · 산채 귀환 T · 메뉴 ESC</div>
+
+  <!-- 모달 1: [I] 장비·가방 — 묶음 15 고정 3단(왼쪽 장착·능력치 / 가운데 가방 / 오른쪽 비교). 마우스를 올려 뜨는 풍선 없이 눌러서 고른다. -->
+  <div class="overlay-modal" id="modal-equip">
+    <div class="modal-panel">
+      <div class="m-header">
+        <span class="m-title">장비 · 가방 · 영수 <span class="kbd">[I]</span></span>
+        <span class="equip-mats" id="ui-equip-materials"></span>
+        <button class="m-close" data-close="modal-equip" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="equip3">
+        <section class="equip3-pane equip3-left">
+          <div class="equip3-title">장착 중인 무구 <small>(눌러서 고르기)</small></div>
+          <div class="equip3-doll" id="paperdoll-slots"></div>
+          <div class="equip3-sub">합친 능력치</div>
+          <div class="equip3-stats" id="ui-equip-summary"></div>
+          <div class="equip3-sub">동반 영수 <span id="ui-pet-label"></span></div>
+          <div class="equip3-pets" id="pet-selector"></div>
+        </section>
+        <section class="equip3-pane equip3-mid">
+          <div class="equip3-title">전리품 가방 <small id="ui-bag-count"></small></div>
+          <div class="equip3-grid" id="bag-grid"></div>
+          <div class="equip3-legend">테두리: 무쇠 일반 · 청람 희귀 · 자수정 영웅 · 황동 전설 · 쌍룡 고유</div>
+          <div class="equip3-bagbar">
+            <button class="ui-btn danger" id="btn-salvage-common" type="button">일반 장비 모두 분해</button>
+          </div>
+          <div class="base-lock-note" id="ui-salvage-lock"></div>
+        </section>
+        <section class="equip3-pane equip3-right" id="equip-compare" aria-live="polite"></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 무기×문파 교차 패시브 트리 ([K]) -->
+  <div class="overlay-modal" id="modal-passive">
+    <div class="modal-panel">
+      <div class="m-header">
+        <span class="m-title" id="passive-modal-title">무기 × 비전 교차 성좌 패시브 트리 & 능력치 단련 <span class="kbd">[K]</span></span>
+        <button class="m-close" data-close="modal-passive" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#c7bcaa;margin-bottom:8px;">
+        <span>좌측(무기 육체 계통)과 우측(비전 검기 계통)이 만나는 상·하단 <b>교차 코너 특성</b>이 빌드의 핵심이 됩니다.</span>
+        <b style="color:#ffb357;">보유 혼불: <span id="ui-passive-embers">4</span></b>
+      </div>
+      <div class="p120-link-row"><button class="ui-btn" id="btn-k-to-p120" type="button">120칸 혈자리 판 열기 <span class="kbd">[Y]</span></button></div>
+      <canvas id="passive-canvas" width="720" height="280"></canvas>
+      <div class="stat-grid" id="stat-upgrade-list"></div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 제1막 구역 지도 (팔도 창 단추·미니맵·화톳불) — 개편 A단계 2부: 7구역을 지나는 순서대로 -->
+  <div class="overlay-modal" id="modal-map">
+    <div class="modal-panel">
+      <div class="m-header">
+        <span class="m-title">제1막 구역 지도</span>
+        <button class="m-close" data-close="modal-map" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <p class="zmap-help">불을 켠 석등을 누르면 그 자리로 옮겨 갑니다. ✓ 는 잡은 보스입니다.</p>
+      <div class="zmap" id="zone-map-list"></div>
+      <div class="zmap-msg" id="zone-map-msg"></div>
+    </div>
+  </div>
+
+  <!-- 묶음 35 담당 A: 폰 상태 칸을 누르면 뜨는 능력치 창 -->
+  <div class="overlay-modal" id="modal-hj-stats">
+    <div class="modal-panel hj-stats-panel">
+      <div class="m-header">
+        <span class="m-title" id="hj-stats-title">능력치</span>
+        <button class="m-close hj-stats-close" data-close="modal-hj-stats" type="button">닫기</button>
+      </div>
+      <div class="hj-stats-grid" id="hj-stats-grid"></div>
+    </div>
+  </div>
+
+  <!-- 모달 5: 사망 시 재출진 -->
+  <div class="overlay-modal" id="modal-dead">
+    <div class="modal-panel" style="width:min(400px,88vw);text-align:center;">
+      <div class="m-title" style="color:#ff6e7e;margin-bottom:10px;">혼불이 스러졌습니다</div>
+      <p style="font-size:12px;color:#bfb5a6;line-height:1.6;margin-bottom:16px;">
+        마지막으로 불을 켠 석등(없으면 이 구역 들머리)에서 다시 일어납니다. 영약 호리병과 비수도 다시 채웁니다.
+      </p>
+      <button class="top-btn active" id="btn-revive" type="button" style="padding:9px 22px;font-size:13px;">다시 일어나기</button>
+    </div>
+  </div>
+
+  <!-- 3단계 모달: 120칸 혈자리 판 ([K]) -->
+  <div class="overlay-modal" id="modal-passive120">
+    <div class="modal-panel wide">
+      <div class="m-header">
+        <span class="m-title">천상 기맥 혈자리도 <span class="kbd">[P]</span></span>
+        <button class="m-close" data-close="modal-passive120" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="p120-top">
+      <div class="p120-bar">
+        <button class="ui-btn set1" id="btn-p120-set1" type="button">무기 세트 I <b id="p120-count-1">0 / 24</b></button>
+        <button class="ui-btn set2" id="btn-p120-set2" type="button">무기 세트 II <b id="p120-count-2">0 / 24</b></button>
+        <span class="p120-shared">공통 칸 <b id="p120-count-shared">0</b></span>
+        <button class="ui-btn danger" id="btn-p120-clear" type="button">이 세트 비우기</button>
+      </div>
+      <div class="p120-tabs" id="p120-tabs">
+        <button class="p120-tab" data-sector="-1" type="button">전체</button>
+        <button class="p120-tab" data-sector="0" type="button">착호 무투</button>
+        <button class="p120-tab" data-sector="1" type="button">강신 원혼</button>
+        <button class="p120-tab" data-sector="2" type="button">화기 공학</button>
+        <button class="p120-tab" data-sector="3" type="button">금강 타격</button>
+        <button class="p120-tab" data-sector="4" type="button">야행 암살</button>
+        <button class="p120-tab" data-sector="5" type="button">천문 오행</button>
+      </div>
+      </div>
+      <div class="p120-note" id="p120-class-note"></div>
+      <div class="p120-layout">
+        <canvas id="passive120-canvas" width="960" height="960"></canvas>
+        <div class="p120-info" id="p120-info"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3단계 모달: 산채 시설 (산채에서 시설 앞 F) -->
+  <div class="overlay-modal" id="modal-base">
+    <div class="modal-panel wide">
+      <div class="m-header">
+        <span class="m-title">산채 시설</span>
+        <button class="m-close" data-close="modal-base" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="base-tabs" id="base-tabs">
+        <button class="ui-btn" data-tab="forge" type="button">대장간</button>
+        <button class="ui-btn" data-tab="cauldron" type="button">가마솥</button>
+        <button class="ui-btn" data-tab="altar" type="button">세공대</button>
+        <button class="ui-btn" data-tab="map" type="button">팔도 지도</button>
+      </div>
+      <div class="base-materials" id="base-materials"></div>
+      <div class="base-npc" id="base-npc"></div>
+      <div class="base-body" id="base-body"></div>
+    </div>
+  </div>
+
+  <!-- 3단계 모달: 저장 -->
+  <div class="overlay-modal" id="modal-save">
+    <div class="modal-panel" style="width:min(520px,94vw);">
+      <div class="m-header">
+        <span class="m-title">저장·백업 글</span>
+        <button class="m-close" data-close="modal-save" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="save-status" id="save-status"></div>
+      <div class="base-row">
+        <button class="ui-btn primary" id="btn-save-now" type="button">저장하기</button>
+        <button class="ui-btn" id="btn-load-now" type="button">마지막 저장으로 되돌리기</button>
+      </div>
+      <div class="base-sec-title">백업 글 (다른 기기로 옮길 때)</div>
+      <textarea id="save-code" class="save-code" rows="4" spellcheck="false"></textarea>
+      <div class="base-row">
+        <button class="ui-btn" id="btn-save-export" type="button">백업 글 만들기</button>
+        <button class="ui-btn" id="btn-save-import" type="button">백업 글 넣기</button>
+      </div>
+      <div class="save-msg" id="save-msg"></div>
+    </div>
+  </div>
+
+  <!-- 개편 A단계 2부: [ESC] 메뉴 -->
+  <div class="overlay-modal" id="modal-menu">
+    <div class="modal-panel menu-panel">
+      <div class="m-title menu-title">메뉴</div>
+      <div class="menu-slot" id="menu-slot"></div>
+      <div class="menu-list">
+        <button class="ui-btn primary" id="btn-menu-continue" type="button">계속</button>
+        <button class="ui-btn" id="btn-menu-save" type="button">저장</button>
+        <button class="ui-btn" id="btn-menu-backup" type="button">백업 글 (다른 기기로 옮기기)</button>
+        <button class="ui-btn" id="btn-menu-settings" type="button">환경 설정</button>
+        <button class="ui-btn danger" id="btn-menu-title" type="button">저장하고 타이틀·출정 명부로</button>
+      </div>
+      <div class="save-msg" id="menu-msg"></div>
+    </div>
+  </div>
+
+  <!-- 개편 A단계 2부: 환경 설정 (타이틀·메뉴 같이 씀) -->
+  <div class="overlay-modal" id="modal-settings">
+    <div class="modal-panel menu-panel">
+      <div class="m-title menu-title">환경 설정</div>
+      <div class="menu-list">
+        <button class="ui-btn" id="btn-settings-sfx" type="button">효과음: 켜짐</button>
+        <button class="ui-btn primary" id="btn-settings-close" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 묶음 32 담당 D: 실기 피드백 창 -->
+  <div class="overlay-modal" id="modal-feedback">
+    <div class="modal-panel hj-fb-panel">
+      <div class="m-header">
+        <span class="m-title">실기 피드백</span>
+        <button class="m-close" id="fb-close" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="hj-fb-grid">
+        <section>
+          <div class="hj-fb-label">무엇에 대한 말인가요</div>
+          <div class="hj-fb-chips" id="fb-cats"></div>
+          <div class="hj-fb-label">얼마나 급한가요</div>
+          <div class="hj-fb-chips sev" id="fb-sevs"></div>
+        </section>
+        <section>
+          <textarea id="fb-comment" maxlength="300" rows="3" placeholder="한 줄 메모(없어도 됩니다)"></textarea>
+          <div class="hj-fb-actions">
+            <button class="ui-btn primary" id="fb-send" type="button">보내기</button>
+            <button class="ui-btn" id="fb-copy" type="button">글 복사</button>
+          </div>
+          <div id="fb-status" aria-live="polite"></div>
+          <div id="fb-snap"></div>
+          <div class="hj-fb-ota">
+            <button class="ui-btn" id="fb-update" type="button">업데이트 확인</button>
+            <button class="ui-btn" id="fb-return" type="button" hidden>내장판으로 돌아가기</button>
+            <button class="ui-btn" id="fb-unpin" type="button" hidden>자동 갱신 켜기</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 묶음 15: [G] 비급창 — 기술 목록 · 보조 구슬 홈 5개 · 3갈래 각성 인장 -->
+  <div class="overlay-modal" id="modal-skillbook">
+    <div class="modal-panel">
+      <div class="m-header">
+        <span class="m-title">기술 비급 · 3갈래 각성 <span class="kbd">[G]</span></span>
+        <button class="m-close" data-close="modal-skillbook" type="button">닫기 <span class="kbd">[ESC]</span></button>
+      </div>
+      <div class="sbk">
+        <section class="sbk-list" id="sbk-list"></section>
+        <section class="sbk-detail" id="sbk-detail"></section>
+      </div>
+      <div class="sbk-msg" id="sbk-msg"></div>
+    </div>
+  </div>
+
+  <!-- 3단계: 대사창 (눌러서 넘김, [Enter]) -->
+  <div id="dialogue-box">
+    <div class="dlg-speaker" id="dlg-speaker"></div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <button class="dlg-skip" id="dlg-skip" type="button">모두 넘기기</button>
+  </div>
+
+  <!-- 3단계: 폰 터치 단추 (손가락 입력일 때만 보임) -->
+  <div id="touch-arc"></div>
+
+  <!-- 개편 A단계 2부: 타이틀 · 출정 명부 · 화톳불 6인 집결 (화면 전체를 덮는다) -->
+  <div id="title-screen" class="show">
+    <div class="title-view show" id="title-view-main">
+      <img id="title-logo" src="./assets/packs/p08/branding/title_logo_plaque.png" width="275" height="104" alt="흑조선: 야귀록" />
+      <div class="title-menu">
+        <button class="title-btn" id="btn-title-continue" type="button">이어하기<span class="title-btn-sub" id="title-continue-sub"></span></button>
+        <button class="title-btn" id="btn-title-roster" type="button">출정 명부</button>
+        <button class="title-btn" id="btn-title-new" type="button">새 출정</button>
+        <button class="title-btn" id="btn-title-settings" type="button">환경 설정</button>
+      </div>
+    </div>
+
+    <div class="title-view" id="title-view-roster">
+      <div class="title-panel">
+        <div class="title-panel-head">
+          <span class="title-panel-name">출정 명부</span>
+          <button class="ui-btn" id="btn-roster-back" type="button">돌아가기 <span class="kbd">[ESC]</span></button>
+        </div>
+        <div class="roster-note" id="roster-note"></div>
+        <div class="roster-list" id="roster-list"></div>
+      </div>
+    </div>
+
+    <div class="title-view" id="title-view-create">
+      <div class="title-panel create-panel">
+        <div class="title-panel-head">
+          <span class="title-panel-name">화톳불 집결 · 새 출정</span>
+          <button class="ui-btn" id="btn-create-back" type="button">돌아가기 <span class="kbd">[ESC]</span></button>
+        </div>
+        <div class="create-layout">
+          <div class="create-stage">
+            <canvas id="create-canvas" width="420" height="240"></canvas>
+            <div class="create-class-row" id="create-class-row"></div>
+          </div>
+          <div class="create-info" id="create-info"></div>
+        </div>
+        <div class="create-foot">
+          <label class="create-label" for="create-name">호패 이름</label>
+          <input id="create-name" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="1~8자" />
+          <button class="ui-btn primary" id="btn-create-start" type="button" disabled>출정 개시</button>
+          <span class="create-msg" id="create-msg"></span>
+        </div>
+        <div class="create-warn">직업은 바꿀 수 없습니다. 신중히 고르세요.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

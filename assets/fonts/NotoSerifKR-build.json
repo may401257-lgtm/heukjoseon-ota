@@ -1,0 +1,14 @@
+{
+ "Bold": {
+  "file": "NotoSerifKR-Bold.woff2",
+  "bytes": 311780,
+  "chars": 2566,
+  "missingFromSource": "⚡🔨"
+ },
+ "Regular": {
+  "file": "NotoSerifKR-Regular.woff2",
+  "bytes": 301992,
+  "chars": 2566,
+  "missingFromSource": "⚡🔨"
+ }
+}
